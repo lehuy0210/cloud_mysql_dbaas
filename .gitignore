@@ -1,0 +1,39 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environment (Thư mục môi trường ảo python)
+venv/
+env/
+ENV/
+.venv/
+
+# Environment variables (Chặn không cho lộ file cấu hình mật khẩu)
+.env
+
+# IDE & Editor configurations (Cấu hình riêng của VS Code, PyCharm)
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS specific files (File rác của hệ điều hành)
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Database files (Nếu dùng SQLite làm metadata trên EC2)
+*.db
+*.sqlite3
+
+# Logs & temporary files
+*.log
+instance/
+.webassets-cache
