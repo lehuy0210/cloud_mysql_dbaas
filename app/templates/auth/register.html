@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Đăng Ký - Cloud MySQL DBaaS{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="dbaas-card p-4 p-md-5">
+        <div class="text-center mb-4">
+          <div class="d-inline-flex p-3 rounded-circle bg-light text-primary mb-3">
+            <i class="bi bi-person-plus-fill fs-2"></i>
+          </div>
+          <h3 class="fw-bold mb-1">Tạo Tài Khoản</h3>
+          <p class="text-muted small">Khởi tạo và sở hữu CSDL MySQL độc lập trên AWS EC2</p>
+        </div>
+
+        <!-- Form Đăng ký -->
+        <form id="register-form" novalidate>
+          <div class="mb-3">
+            <label for="reg-email" class="form-label fw-semibold">Địa chỉ Email</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
+              <input type="email" class="form-control" id="reg-email" placeholder="name@example.com" required autocomplete="email">
+            </div>
+            <div class="invalid-feedback d-block text-danger small mt-1" id="reg-email-error"></div>
+          </div>
+
+          <div class="mb-3">
+            <label for="reg-password" class="form-label fw-semibold">Mật khẩu</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light"><i class="bi bi-key"></i></span>
+              <input type="password" class="form-control" id="reg-password" placeholder="Tối thiểu 6 ký tự" required autocomplete="new-password">
+            </div>
+            <div class="invalid-feedback d-block text-danger small mt-1" id="reg-password-error"></div>
+          </div>
+
+          <div class="mb-3">
+            <label for="reg-confirm-password" class="form-label fw-semibold">Nhập lại Mật khẩu</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light"><i class="bi bi-check2-circle"></i></span>
+              <input type="password" class="form-control" id="reg-confirm-password" placeholder="Nhập lại mật khẩu để xác nhận" required autocomplete="new-password">
+            </div>
+            <div class="invalid-feedback d-block text-danger small mt-1" id="reg-confirm-error"></div>
+          </div>
+
+          <div class="d-grid mt-4">
+            <button type="submit" class="btn btn-primary btn-lg" id="btn-register-submit">
+              <i class="bi bi-person-check-fill me-2"></i> Đăng Ký Tài Khoản
+            </button>
+          </div>
+        </form>
+
+        <div class="mt-4 text-center small text-muted">
+          Đã có tài khoản? <a href="{{ url_for('auth.login_view') }}" class="fw-semibold text-primary">Đăng nhập ngay</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById("register-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const emailInput = document.getElementById("reg-email");
+    const passInput = document.getElementById("reg-password");
+    const confirmInput = document.getElementById("reg-confirm-password");
+
+    const emailErr = document.getElementById("reg-email-error");
+    const passErr = document.getElementById("reg-password-error");
+    const confirmErr = document.getElementById("reg-confirm-error");
+    const submitBtn = document.getElementById("btn-register-submit");
+
+    emailErr.innerText = "";
+    passErr.innerText = "";
+    confirmErr.innerText = "";
+
+    const email = emailInput.value.trim();
+    const password = passInput.value;
+    const confirmPass = confirmInput.value;
+
+    if (!email) {
+      emailErr.innerText = "Vui lòng nhập địa chỉ email";
+      emailInput.focus();
+      return;
+    }
+    if (password.length < 6) {
+      passErr.innerText = "Mật khẩu phải chứa ít nhất 6 ký tự";
+      passInput.focus();
+      return;
+    }
+    if (password !== confirmPass) {
+      confirmErr.innerText = "Mật khẩu xác nhận không khớp";
+      confirmInput.focus();
+      return;
+    }
+
+    try {
+      await ApiClient.post("/api/v1/auth/register", { email, password }, submitBtn);
+      ApiClient.showToast("Đăng ký thành công! Đang chuyển đến màn hình đăng nhập...", "success");
+      setTimeout(() => {
+        window.location.href = "{{ url_for('auth.login_view') }}";
+      }, 1000);
+    } catch (err) {
+      if (err.details && err.details.length > 0) {
+        err.details.forEach(detail => {
+          if (detail.field === "email") emailErr.innerText = detail.issue;
+          if (detail.field === "password") passErr.innerText = detail.issue;
+        });
+      } else {
+        emailErr.innerText = err.message || "Đăng ký không thành công";
+      }
+      ApiClient.showToast(err.message || "Đăng ký thất bại", "danger");
+    }
+  });
+</script>
+{% endblock %}

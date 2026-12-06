@@ -1,14 +1,16 @@
-import os
+"""
+Entry point khởi chạy ứng dụng Cloud MySQL DBaaS Portal.
+Tuân thủ: CF-04 (Đọc cổng và host từ cấu hình), AR-01.
+"""
 
-from flask import Flask
+from app import create_app
+from app.config import Config
 
-
-app = Flask(__name__)
-
+app = create_app()
 
 if __name__ == "__main__":
     app.run(
-        host=os.getenv("FLASK_HOST", "127.0.0.1"),
-        port=int(os.getenv("FLASK_PORT", "5000")),
-        debug=os.getenv("FLASK_DEBUG", "").lower() in {"1", "true", "yes"},
+        host=Config.APP_HOST,
+        port=Config.APP_PORT,
+        debug=(Config.FLASK_ENV == "development"),
     )

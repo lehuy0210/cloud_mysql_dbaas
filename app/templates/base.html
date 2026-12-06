@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Hệ thống Cloud MySQL DBaaS phân tán trên 2 Server AWS EC2 chuyên nghiệp">
+  <title>{% block title %}Cloud MySQL DBaaS Portal{% endblock %}</title>
+
+  <!-- Bootstrap 5.3 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <nav class="navbar navbar-expand-lg navbar-dark dbaas-navbar sticky-top">
+    <div class="container-fluid px-3 px-lg-4">
+      <a class="navbar-brand d-flex align-items-center fw-bold" href="{{ url_for('dashboard.dashboard_view') if session.get('user_id') else url_for('auth.login_view') }}">
+        <i class="bi bi-clouds-fill text-info me-2 fs-4"></i>
+        <span>Cloud MySQL DBaaS</span>
+      </a>
+
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navbarContent">
+        <!-- User Profile & Session Navigation -->
+        <div class="navbar-account d-flex align-items-center gap-3 ms-lg-auto py-2 py-lg-0">
+          {% if session.get('user_id') %}
+            <div class="text-light d-flex align-items-center gap-2">
+              <i class="bi bi-person-circle fs-5 text-secondary"></i>
+              <div>
+                <div class="fw-semibold small lh-1 text-white">{{ session.get('user_email') }}</div>
+                <div class="badge bg-{% if session.get('user_role') == 'admin' %}danger{% else %}primary{% endif %} text-uppercase mt-1" style="font-size: 0.65rem;">
+                  {{ session.get('user_role') }}
+                </div>
+              </div>
+            </div>
+            <a href="{{ url_for('auth.logout_view') }}" class="btn btn-outline-light btn-sm ms-2">
+              <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất
+            </a>
+          {% else %}
+            <a href="{{ url_for('auth.login_view') }}" class="btn btn-outline-light btn-sm">
+              <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập
+            </a>
+            <a href="{{ url_for('auth.register_view') }}" class="btn btn-primary btn-sm">
+              <i class="bi bi-person-plus me-1"></i> Đăng ký
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content Block -->
+  <main class="flex-grow-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Root Toast Container (FE-06) -->
+  <div id="toast-container-root" class="toast-container-custom"></div>
+
+  <!-- Bootstrap 5.3 Bundle JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Unified API Client (FE-01) -->
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

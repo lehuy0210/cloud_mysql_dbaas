@@ -1,0 +1,568 @@
+{% extends "base.html" %}
+
+{% block title %}MySQL Workbench Studio - {{ database.display_name }} - Cloud MySQL DBaaS{% endblock %}
+
+{% block content %}
+<div class="wb-container">
+
+  <!-- ==================== CỘT TRÁI: NAVIGATOR / SCHEMAS (SCREENSHOT 1 & 2) ==================== -->
+  <aside class="wb-sidebar">
+    <!-- Navigator Titlebar -->
+    <div class="wb-sidebar-titlebar">
+      <span><i class="bi bi-compass me-1"></i> Navigator</span>
+      <a href="{{ url_for('dashboard.dashboard_view') }}" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11px;" title="Quay lại Dashboard">
+        <i class="bi bi-box-arrow-left me-1"></i> Dashboard
+      </a>
+    </div>
+
+    <!-- Schemas Section Header -->
+    <div class="wb-section-header">
+      <span><i class="bi bi-database me-1"></i> SCHEMAS</span>
+      <button class="btn btn-sm btn-link p-0 text-primary" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#createTableModal" title="Tạo Bảng Mới">
+        <i class="bi bi-plus-circle-fill"></i> Tạo Bảng
+      </button>
+    </div>
+
+    <!-- Filter Objects Input -->
+    <div class="wb-filter-box">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white border-end-0 py-0"><i class="bi bi-search text-muted" style="font-size: 11px;"></i></span>
+        <input type="text" class="wb-filter-input border-start-0" id="search-tables-input" placeholder="Filter objects..." aria-label="Lọc danh sách bảng">
+      </div>
+    </div>
+
+    <!-- Schemas Tree View (Screenshot 1 & 2) -->
+    <div class="wb-tree" id="tables-list-container">
+      <!-- Database Root Node -->
+      <div class="wb-tree-node fw-bold text-dark mb-1">
+        <i class="bi bi-database-fill text-primary"></i>
+        <span class="text-truncate" title="{{ database.physical_db_name }}">{{ database.display_name }}</span>
+      </div>
+
+      <div class="wb-tree-children">
+        <!-- Tables Folder -->
+        <div class="wb-tree-folder" onclick="toggleTreeSection('tree-tables-section')">
+          <i class="bi bi-chevron-down" id="icon-tables-toggle" style="font-size: 10px;"></i>
+          <i class="bi bi-folder2-open text-warning"></i>
+          <span>Tables (<span id="total-tables-count">0</span>)</span>
+        </div>
+
+        <div id="tree-tables-section" class="wb-tree-children">
+          <!-- Loading / Empty / Error States -->
+          <div class="py-2 text-muted small ps-2" id="tables-loading-indicator">
+            <span class="spinner-border spinner-border-sm text-primary" style="width: 12px; height: 12px;"></span> Đang nạp...
+          </div>
+          <div class="py-2 text-muted small ps-2 d-none" id="tables-state-empty">
+            <em>(Chưa có bảng)</em>
+          </div>
+          <div class="py-2 text-danger small ps-2 d-none" id="tables-state-error">
+            <span id="tables-error-message">Lỗi nạp bảng</span>
+            <a href="javascript:void(0)" onclick="loadTables()" class="ms-1 small">Thử lại</a>
+          </div>
+
+          <!-- Tables List Container -->
+          <div id="tables-list" class="d-flex flex-column">
+            <!-- Render tables here -->
+          </div>
+        </div>
+
+        <!-- Views Folder (Workbench Standard) -->
+        <div class="wb-tree-folder text-muted" style="opacity: 0.7;">
+          <i class="bi bi-chevron-right" style="font-size: 10px;"></i>
+          <i class="bi bi-folder text-secondary"></i>
+          <span>Views (0)</span>
+        </div>
+
+        <!-- Stored Procedures Folder -->
+        <div class="wb-tree-folder text-muted" style="opacity: 0.7;">
+          <i class="bi bi-chevron-right" style="font-size: 10px;"></i>
+          <i class="bi bi-folder text-secondary"></i>
+          <span>Stored Procedures (0)</span>
+        </div>
+
+        <!-- Functions Folder -->
+        <div class="wb-tree-folder text-muted" style="opacity: 0.7;">
+          <i class="bi bi-chevron-right" style="font-size: 10px;"></i>
+          <i class="bi bi-folder text-secondary"></i>
+          <span>Functions (0)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Information Pane (Bottom Half of Sidebar - Screenshot 2) -->
+    <div class="wb-info-pane">
+      <div class="wb-info-tabs">
+        <div class="wb-info-tab active">Schemas</div>
+        <div class="wb-info-tab">Administration</div>
+      </div>
+      <div class="wb-info-content" id="wb-schema-info-pane">
+        <div class="text-uppercase fw-bold text-muted mb-1" style="font-size: 10px; letter-spacing: 0.5px;">Information</div>
+        <div class="mb-2">
+          <strong>Table:</strong> <span class="text-success fw-bold" id="info-table-name">Chưa chọn bảng</span>
+        </div>
+        <div class="fw-semibold text-dark mb-1">Columns:</div>
+        <div id="info-columns-list" class="text-muted ps-1" style="font-size: 11px; white-space: pre-wrap;">
+          <em>Chọn một bảng ở trên để xem chi tiết cột...</em>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== CỘT PHẢI: MYSQL WORKBENCH WORKSPACE ==================== -->
+  <main class="wb-workspace" id="explorer-main-workspace">
+
+    <!-- Top Tab Bar (Screenshot 1: cv, nguoi_dung, ...) -->
+    <div class="wb-tab-bar" id="explorerTabs" role="tablist">
+      <button class="wb-tab active" id="tab-btn-sql" data-bs-toggle="pill" data-bs-target="#pane-sql" type="button" role="tab">
+        <i class="bi bi-lightning-charge-fill text-warning"></i>
+        <span>SQL Query Studio</span>
+      </button>
+      <button class="wb-tab" id="tab-btn-data" data-bs-toggle="pill" data-bs-target="#pane-data" type="button" role="tab">
+        <i class="bi bi-table text-primary"></i>
+        <span id="tab-data-title">Dữ Liệu Bảng (Grid)</span>
+      </button>
+      <button class="wb-tab" id="tab-btn-schema" data-bs-toggle="pill" data-bs-target="#pane-schema" type="button" role="tab">
+        <i class="bi bi-diagram-3 text-secondary"></i>
+        <span>Cấu Trúc (DDL)</span>
+      </button>
+    </div>
+
+    <!-- Workspace Body Area -->
+    <div class="tab-content flex-grow-1 overflow-auto d-flex flex-column" id="explorerTabContent">
+
+      <!-- ================= TAB 1: SQL STUDIO CONSOLE (SCREENSHOT 1) ================= -->
+      <div class="tab-pane fade show active d-flex flex-column flex-grow-1 h-100" id="pane-sql" role="tabpanel">
+        
+        <!-- Workbench SQL Toolbar (Screenshot 1) -->
+        <div class="wb-toolbar">
+          <button class="wb-btn-run" id="btn-run-sql" onclick="executeCustomSql()" title="Thực thi truy vấn (Ctrl + Enter)">
+            <i class="bi bi-play-fill fs-6"></i> Run (Execute)
+          </button>
+
+          <div class="vr mx-1" style="height: 20px;"></div>
+
+          <!-- Limit Dropdown -->
+          <div class="d-flex align-items-center gap-1">
+            <span class="small text-muted" style="font-size: 11px;">Limit:</span>
+            <select class="form-select form-select-sm py-0" id="sql-limit-select" style="font-size: 11.5px; width: auto;" onchange="applySqlLimit()">
+              <option value="50">Limit to 50 rows</option>
+              <option value="100">Limit to 100 rows</option>
+              <option value="1000" selected>Limit to 1000 rows</option>
+              <option value="none">Don't limit</option>
+            </select>
+          </div>
+
+          <div class="vr mx-1" style="height: 20px;"></div>
+
+          <!-- SQL Snippets Quick Buttons -->
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary py-0" style="font-size: 11px;" onclick="insertSqlSnippet('SELECT')">SELECT *</button>
+            <button class="btn btn-outline-secondary py-0" style="font-size: 11px;" onclick="insertSqlSnippet('WHERE')">WHERE</button>
+            <button class="btn btn-outline-secondary py-0" style="font-size: 11px;" onclick="insertSqlSnippet('ORDER_BY')">ORDER BY</button>
+            <button class="btn btn-outline-secondary py-0" style="font-size: 11px;" onclick="insertSqlSnippet('COUNT')">COUNT(*)</button>
+          </div>
+
+          <button class="btn btn-outline-secondary btn-sm py-0 ms-auto" style="font-size: 11px;" onclick="clearSqlEditor()" title="Xóa trắng câu lệnh">
+            <i class="bi bi-eraser me-1"></i> Clear
+          </button>
+        </div>
+
+        <!-- SQL Editor with Line Number Gutter (Screenshot 1) -->
+        <div class="p-2 bg-white">
+          <div class="wb-editor-wrapper">
+            <div class="wb-line-gutter" id="sql-line-gutter">1</div>
+            <textarea class="wb-editor-input" id="sql-console-input" placeholder="-- Gõ câu lệnh SQL của bạn tại đây...&#10;SELECT * FROM welcome_notes LIMIT 10;" oninput="syncLineNumbers()" onscroll="syncGutterScroll()"></textarea>
+          </div>
+        </div>
+
+        <!-- SQL Results Grid Area -->
+        <div class="flex-grow-1 overflow-auto px-2" style="min-height: 140px;" id="sql-results-panel">
+          <div id="sql-result-error" class="alert alert-danger py-1 px-2 small mb-2 d-none"></div>
+
+          <div class="d-flex justify-content-between align-items-center py-1 border-bottom mb-1">
+            <div class="small fw-semibold text-dark" style="font-size: 11.5px;">
+              <i class="bi bi-grid-3x3 me-1"></i> Result Grid
+            </div>
+            <div id="sql-stat-badge" class="small text-muted" style="font-size: 11px;"></div>
+          </div>
+
+          <div class="table-responsive border rounded" style="max-height: 220px; overflow: auto;" id="sql-result-table-wrapper">
+            <table class="wb-grid-table" id="sql-result-table">
+              <thead id="sql-result-thead"></thead>
+              <tbody id="sql-result-tbody">
+                <tr><td class="text-center py-3 text-muted" style="font-size: 11px;">Bấm nút <strong>Run (Execute)</strong> hoặc bấm <kbd>Ctrl+Enter</kbd> để chạy câu lệnh SQL.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Action Output Log Console (Screenshot 1 Bottom Panel) -->
+        <div class="wb-output-panel">
+          <div class="wb-output-header">
+            <span><i class="bi bi-terminal me-1"></i> Output — Action Output</span>
+            <button class="btn btn-sm btn-link p-0 text-muted" style="font-size: 11px;" onclick="clearActionOutput()" title="Xóa lịch sử thực thi">
+              <i class="bi bi-trash"></i> Clear Output
+            </button>
+          </div>
+          <div class="wb-output-body">
+            <table class="wb-output-table">
+              <thead>
+                <tr>
+                  <th style="width: 30px;">#</th>
+                  <th style="width: 40px; text-align: center;"><i class="bi bi-check2-circle"></i></th>
+                  <th style="width: 80px;">Time</th>
+                  <th>Action</th>
+                  <th style="width: 250px;">Message</th>
+                  <th style="width: 120px;">Duration / Fetch</th>
+                </tr>
+              </thead>
+              <tbody id="action-output-tbody">
+                <tr>
+                  <td>1</td>
+                  <td class="text-center text-success"><i class="bi bi-check-circle-fill"></i></td>
+                  <td>--:--:--</td>
+                  <td class="font-monospace text-dark">USE {{ database.physical_db_name }};</td>
+                  <td class="text-muted">MySQL database ready</td>
+                  <td class="font-monospace">0.001 sec</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ================= TAB 2: DỮ LIỆU BẢNG & CRUD ================= -->
+      <div class="tab-pane fade p-3" id="pane-data" role="tabpanel">
+        
+        <!-- Table Actions Toolbar -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 p-2 bg-light border rounded">
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-success btn-sm py-1" id="btn-open-insert-row" onclick="openInsertRowModal()" disabled>
+              <i class="bi bi-plus-circle me-1"></i> Thêm Dòng
+            </button>
+            <button class="btn btn-outline-primary btn-sm py-1" id="btn-open-add-column" onclick="openAddColumnModal()" disabled>
+              <i class="bi bi-layout-three-columns me-1"></i> Thêm Cột
+            </button>
+            <button class="btn btn-outline-secondary btn-sm py-1" id="btn-refresh-data" onclick="reloadCurrentTableData()" disabled>
+              <i class="bi bi-arrow-clockwise me-1"></i> Làm mới
+            </button>
+          </div>
+
+          <div class="d-flex align-items-center gap-2">
+            <div class="btn-group btn-group-sm" role="group">
+              <button type="button" class="btn btn-primary active py-0" id="btn-view-grid" onclick="switchDataView('grid')">
+                <i class="bi bi-grid-3x3"></i> Grid
+              </button>
+              <button type="button" class="btn btn-outline-primary py-0" id="btn-view-json" onclick="switchDataView('json')">
+                <i class="bi bi-filetype-json"></i> JSON
+              </button>
+            </div>
+            <select class="form-select form-select-sm py-0 w-auto" id="select-page-size" onchange="changePageSize()" style="font-size: 11.5px;">
+              <option value="10">10 dòng/trang</option>
+              <option value="25" selected>25 dòng/trang</option>
+              <option value="50">50 dòng/trang</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <h5 class="fw-bold mb-0 text-dark" id="current-table-title">Chưa chọn bảng</h5>
+          <span class="badge bg-light text-muted border d-none" id="current-table-badge"></span>
+        </div>
+
+        <!-- State placeholders -->
+        <div id="data-state-select-table" class="state-container state-empty" role="status">
+          <i class="bi bi-table fs-1 text-secondary mb-2"></i>
+          <h5>Chọn một bảng ở Navigator</h5>
+          <p class="text-muted small">Nhấp vào một bảng ở thanh cây thư mục bên trái để xem dữ liệu.</p>
+        </div>
+
+        <div id="data-state-loading" class="state-container state-loading d-none" role="status">
+          <div class="spinner-border text-primary mb-2"></div>
+          <div>Đang nạp dữ liệu bảng...</div>
+        </div>
+
+        <div id="data-state-empty" class="state-container state-empty d-none" role="status">
+          <i class="bi bi-inbox fs-1 text-secondary mb-2"></i>
+          <h5>Bảng này hiện chưa có dòng dữ liệu nào</h5>
+          <p class="text-muted small">Hãy nhấn nút bên dưới để chèn dòng dữ liệu đầu tiên vào MySQL.</p>
+          <button class="btn btn-primary btn-sm" onclick="openInsertRowModal()">
+            <i class="bi bi-plus-circle me-1"></i> Thêm Dòng Đầu Tiên
+          </button>
+        </div>
+
+        <div id="data-state-error" class="state-container state-error d-none" role="alert">
+          <i class="bi bi-exclamation-triangle-fill fs-2 mb-2"></i>
+          <div class="fw-bold mb-1">Không thể tải dữ liệu bảng!</div>
+          <p class="text-muted small" id="data-error-msg"></p>
+        </div>
+
+        <!-- Grid View -->
+        <div id="grid-view-container" class="table-responsive border rounded d-none">
+          <table class="wb-grid-table table-hover align-middle" id="main-data-table">
+            <thead id="main-data-thead"></thead>
+            <tbody id="main-data-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- JSON View -->
+        <div id="json-view-container" class="d-none border rounded p-3 bg-dark text-light font-monospace small" style="max-height: 450px; overflow: auto;">
+          <pre id="json-viewer-content" class="mb-0 text-info"></pre>
+        </div>
+
+        <!-- Pagination -->
+        <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top d-none" id="pagination-bar">
+          <div class="small text-muted" id="pagination-info" style="font-size: 11.5px;">Hiển thị 0 - 0 của 0 dòng</div>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary py-0" id="btn-prev-page" onclick="goToPrevPage()" disabled>
+              <i class="bi bi-chevron-left me-1"></i> Trước
+            </button>
+            <button class="btn btn-outline-secondary py-0" id="btn-next-page" onclick="goToNextPage()" disabled>
+              Sau <i class="bi bi-chevron-right ms-1"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ================= TAB 3: CẤU TRÚC BẢNG (SCHEMA) ================= -->
+      <div class="tab-pane fade p-3" id="pane-schema" role="tabpanel">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-diagram-3 text-primary me-1"></i> Cấu Trúc Cột (Table Schema)</h6>
+          <button class="btn btn-primary btn-sm py-1" onclick="openAddColumnModal()">
+            <i class="bi bi-plus-lg me-1"></i> Thêm Cột Mới
+          </button>
+        </div>
+
+        <div class="table-responsive border rounded">
+          <table class="wb-grid-table mb-0" id="schema-table">
+            <thead>
+              <tr>
+                <th>Tên Cột (Field)</th>
+                <th>Kiểu Dữ Liệu (Type)</th>
+                <th>Cho Phép NULL</th>
+                <th>Khóa (Key)</th>
+                <th>Giá Trị Mặc Định</th>
+                <th>Thuộc Tính Bổ Sung (Extra)</th>
+                <th>Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="schema-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- ================= MODALS THAO TÁC CẤU TRÚC VÀ CRUD ================= -->
+
+<!-- MODAL: XÁC NHẬN XÓA BẢNG -->
+<div class="modal fade" id="dropTableModal" tabindex="-1" aria-labelledby="dropTableModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold text-danger" id="dropTableModalLabel">
+          <i class="bi bi-exclamation-triangle me-2"></i>Xóa bảng
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        Bạn có chắc chắn muốn xóa bảng <code id="drop-table-name"></code>? Toàn bộ dữ liệu trong bảng sẽ bị xóa vĩnh viễn.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-drop-table" onclick="confirmDropTable()">
+          <i class="bi bi-trash me-1"></i>Xóa bảng
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: TẠO BẢNG MỚI -->
+<div class="modal fade" id="createTableModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-table text-primary me-2"></i>Tạo Bảng Mới</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="create-table-form">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Tên Bảng</label>
+            <input type="text" class="form-control" id="new-table-name" placeholder="ví dụ: products, orders" required>
+            <div class="form-text small">Khóa chính <code>id INT AUTO_INCREMENT PRIMARY KEY</code> sẽ được tự động tạo.</div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <label class="form-label fw-semibold mb-0">Danh sách Cột ban đầu:</label>
+              <button type="button" class="btn btn-outline-primary btn-sm py-0" onclick="addNewColumnRow()"><i class="bi bi-plus"></i> Thêm cột</button>
+            </div>
+            <div id="create-table-cols-list" class="d-flex flex-column gap-2">
+              <div class="row g-2 align-items-center col-definition-row">
+                <div class="col-4">
+                  <input type="text" class="form-control form-control-sm col-name-input" placeholder="Tên cột (ví dụ: name)" required>
+                </div>
+                <div class="col-4">
+                  <select class="form-select form-select-sm col-type-select">
+                    <option value="VARCHAR(255)">VARCHAR(255)</option>
+                    <option value="INT">INT</option>
+                    <option value="TEXT">TEXT</option>
+                    <option value="DECIMAL(10,2)">DECIMAL(10,2)</option>
+                    <option value="DATETIME">DATETIME</option>
+                    <option value="DATE">DATE</option>
+                    <option value="BOOLEAN">BOOLEAN / TINYINT(1)</option>
+                  </select>
+                </div>
+                <div class="col-3">
+                  <div class="form-check form-check-inline small mt-1">
+                    <input class="form-check-input col-null-check" type="checkbox" id="initial-column-nullable" checked>
+                    <label class="form-check-label" for="initial-column-nullable">NULL</label>
+                  </div>
+                </div>
+                <div class="col-1 text-end">
+                  <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="removeColumnRow(this)"><i class="bi bi-x"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-create-table">Tạo Bảng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: THÊM CỘT MỚI VÀO BẢNG -->
+<div class="modal fade" id="addColumnModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-layout-three-columns text-primary me-2"></i>Thêm Cột Mới</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="add-column-form">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Tên cột mới</label>
+            <input type="text" class="form-control" id="add-col-name" placeholder="ví dụ: price, status" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Kiểu dữ liệu</label>
+            <select class="form-select" id="add-col-type">
+              <option value="VARCHAR(255)">VARCHAR(255)</option>
+              <option value="INT">INT</option>
+              <option value="TEXT">TEXT</option>
+              <option value="DECIMAL(10,2)">DECIMAL(10,2)</option>
+              <option value="DATETIME">DATETIME</option>
+              <option value="DATE">DATE</option>
+              <option value="BOOLEAN">BOOLEAN / TINYINT(1)</option>
+              <option value="DOUBLE">DOUBLE</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="add-col-nullable" checked>
+              <label class="form-check-label" for="add-col-nullable">Cho phép NULL</label>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Giá trị mặc định (tùy chọn)</label>
+            <input type="text" class="form-control" id="add-col-default" placeholder="để trống nếu không có">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-add-col">Thêm Cột</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: THÊM DÒNG DỮ LIỆU (INSERT ROW) -->
+<div class="modal fade" id="insertRowModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle text-success me-2"></i>Thêm Dòng Dữ Liệu</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="insert-row-form">
+        <div class="modal-body" id="insert-row-fields-container"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-success" id="btn-submit-insert-row">Lưu Dòng Dữ Liệu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CẬP NHẬT DÒNG DỮ LIỆU (UPDATE ROW) -->
+<div class="modal fade" id="updateRowModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square text-primary me-2"></i>Chỉnh Sửa Dòng Dữ Liệu</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="update-row-form">
+        <div class="modal-body" id="update-row-fields-container"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-update-row">Cập Nhật</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ĐỔI TÊN BẢNG -->
+<div class="modal fade" id="renameTableModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-pencil me-2"></i>Đổi Tên Bảng</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="rename-table-form">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Tên bảng hiện tại:</label>
+            <input type="text" class="form-control bg-light" id="rename-old-name" readonly>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Tên bảng mới:</label>
+            <input type="text" class="form-control" id="rename-new-name" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-rename-table">Lưu Tên Mới</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Cấu hình ngữ cảnh CSDL truyền qua Data Attributes an toàn cho JS Linter -->
+<div id="explorer-db-config"
+     class="d-none"
+     data-db-id="{{ database.id }}"
+     data-display-name="{{ database.display_name }}"
+     data-physical-name="{{ database.physical_db_name }}">
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/explorer.js') }}"></script>
+{% endblock %}
