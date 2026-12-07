@@ -200,6 +200,9 @@ def api_admin_toggle_user_status(target_user_id: int):
 @admin_required
 def api_admin_list_audit_logs():
     """API lấy danh sách nhật ký thao tác kiểm toán cho Admin (SE-16)."""
-    limit = int(request.args.get("limit", 50))
+    raw_limit = request.args.get("limit", "50")
+    limit = int(raw_limit) if raw_limit.isdigit() else 0
+    if not 1 <= limit <= 500:
+        raise ValidationError("Tham số limit phải là số nguyên từ 1 đến 500")
     logs = AuditRepository.list_recent_logs(limit=limit)
     return jsonify({"data": logs, "total": len(logs)}), HttpStatus.OK.value

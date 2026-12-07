@@ -199,14 +199,17 @@ def ensure_default_admin(cursor) -> None:
             admin_password.encode("utf-8"),
             bcrypt.gensalt(12),
         ).decode("utf-8")
+        # INSERT IGNORE: nhiều Gunicorn worker khởi động đồng thời cùng chạy hàm này;
+        # worker nào chậm hơn sẽ bỏ qua thay vì báo lỗi Duplicate entry.
         cursor.execute(
             """
-            INSERT INTO `users` (`email`, `password_hash`, `role`, `is_active`)
+            INSERT IGNORE INTO `users` (`email`, `password_hash`, `role`, `is_active`)
             VALUES (%s, %s, %s, 1);
             """,
             (admin_email, password_hash, UserRole.ADMIN.value),
         )
-        app_logger.info(f"Đã tạo tài khoản quản trị mặc định: {admin_email}")
+        if cursor.rowcount:
+            app_logger.info(f"Đã tạo tài khoản quản trị mặc định: {admin_email}")
         return
 
     current_hash = admin_user["password_hash"]
