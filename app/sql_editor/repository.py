@@ -21,7 +21,7 @@ class SqlEditorRepository:
             SELECT `column_name` AS `name`,
                    `data_type` AS `type`,
                    `column_key` AS `key`,
-                   `is_nullable`
+                   `is_nullable` AS `is_nullable`
             FROM `information_schema`.`columns`
             WHERE `table_schema` = %s AND `table_name` = %s
             ORDER BY `ordinal_position` ASC;
@@ -127,7 +127,9 @@ class SqlEditorRepository:
         """Load column names and key metadata for safe row operations."""
         cursor.execute(
             """
-            SELECT `column_name`, `column_key`, `extra`
+            SELECT `column_name` AS `column_name`,
+                   `column_key` AS `column_key`,
+                   `extra` AS `extra`
             FROM `information_schema`.`columns`
             WHERE `table_schema` = %s AND `table_name` = %s
             ORDER BY `ordinal_position` ASC;

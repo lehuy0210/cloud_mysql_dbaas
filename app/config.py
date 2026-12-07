@@ -46,6 +46,10 @@ class Config:
 
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
 
+    # Số reverse proxy đứng trước app (AWS: ALB + Nginx = 2; chạy local: 0).
+    # Dùng để lấy đúng IP client từ header X-Forwarded-For.
+    TRUSTED_PROXY_COUNT: int = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
+
     # Cấu hình bảo mật phiên (Session Security SE-07)
     SESSION_COOKIE_HTTPONLY: bool = True
     SESSION_COOKIE_SAMESITE: str = "Lax"

@@ -4,6 +4,7 @@ Tuân thủ: AR-01, AR-02, ER-03 (Global Exception Handler), ER-04, ER-05, DP-08
 """
 
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.auth.controller import auth_bp
 from app.config import Config
@@ -22,6 +23,15 @@ def create_app() -> Flask:
     Config.validate()
 
     app = Flask(__name__, template_folder="templates", static_folder="static")
+
+    # Sau ALB + Nginx, request.remote_addr luôn là 127.0.0.1.
+    # ProxyFix đọc IP client thật từ X-Forwarded-For, chỉ tin đúng số proxy đã cấu hình.
+    if Config.TRUSTED_PROXY_COUNT > 0:
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=Config.TRUSTED_PROXY_COUNT,
+            x_proto=Config.TRUSTED_PROXY_COUNT,
+        )
 
     # Cấu hình bảo mật ứng dụng và phiên (SE-07)
     app.config["SECRET_KEY"] = Config.SECRET_KEY
@@ -89,21 +99,25 @@ def create_app() -> Flask:
             return redirect(url_for("dashboard.dashboard_view"))
         return redirect(url_for("auth.login_view"))
 
-    # DP-08: Health Check Endpoint phục vụ giám sát và kiểm thử
+    # DP-08: Health Check Endpoint phục vụ giám sát và ALB.
+    # Trả 503 khi MySQL không kết nối được để ALB đánh dấu target unhealthy.
     @app.route("/health", methods=["GET"])
     def health_check():
         mysql_status = check_mysql_health("data")
         control_mysql_status = check_mysql_health("control")
+        is_healthy = (
+            mysql_status["status"] == "online" and control_mysql_status["status"] == "online"
+        )
         return (
             jsonify(
                 {
                     "app": "Cloud MySQL DBaaS Portal",
-                    "status": "UP",
+                    "status": "UP" if is_healthy else "DOWN",
                     "mysql_data_plane": mysql_status,
                     "mysql_control_plane": control_mysql_status,
                 }
             ),
-            HttpStatus.OK.value,
+            HttpStatus.OK.value if is_healthy else HttpStatus.SERVICE_UNAVAILABLE.value,
         )
 
     # Khởi tạo CSDL quản trị hệ thống nếu chưa có
